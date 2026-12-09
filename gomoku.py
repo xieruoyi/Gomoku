@@ -86,48 +86,121 @@ def detect_rows(board, col, length):
     return _count_runs(_runs(board), col, length)
 
 
-# Weights are from Black's perspective, with extra emphasis on White's threats.
+# Give extra weight to the opponent's threats and to runs open at both ends.
 RUN_WEIGHTS = {
-    BLACK: {2: (1, 1), 3: (50, 10), 4: (500, 50)},
-    WHITE: {2: (-1, -1), 3: (-100, -30), 4: (-10_000, -10_000)},
+    BLACK: {2: (4, 1), 3: (80, 20), 4: (2_000, 150)},
+    WHITE: {2: (-5, -1), 3: (-100, -30), 4: (-3_000, -250)},
 }
 
 
 def score(board):
     """Evaluate a position from Black's perspective."""
+    return _score_for(board, BLACK)
+
+
+def _score_for(board, player):
     total = 0
     winners = set()
     for stone, length, status in _runs(board):
         if length >= WIN_LENGTH:
             winners.add(stone)
-        elif length in RUN_WEIGHTS[stone] and status != "CLOSED":
-            total += RUN_WEIGHTS[stone][length][status == "SEMIOPEN"]
-    if BLACK in winners:
+        elif 2 <= length < WIN_LENGTH and status != "CLOSED":
+            perspective = BLACK if stone == player else WHITE
+            total += RUN_WEIGHTS[perspective][length][status == "SEMIOPEN"]
+    if player in winners:
         return MAX_SCORE
-    if WHITE in winners:
+    if winners:
         return -MAX_SCORE
-    return max(1 - MAX_SCORE, min(total, MAX_SCORE - 1))
+    return max(2 - MAX_SCORE, min(total, MAX_SCORE - 2))
+
+
+def _wins_at(board, y, x, player):
+    """Check whether putting a stone on an empty square completes five."""
+    for d_y, d_x in DIRECTIONS:
+        length = 1
+        for sign in (-1, 1):
+            dy, dx = sign * d_y, sign * d_x
+            row, col = y + dy, x + dx
+            while _in_bounds(board, row, col) and board[row][col] == player:
+                length += 1
+                row += dy
+                col += dx
+        if length >= WIN_LENGTH:
+            return True
+    return False
+
+
+def _score_after_move(board, move, stone, player):
+    y, x = move
+    board[y][x] = stone
+    try:
+        return _score_for(board, player)
+    finally:
+        board[y][x] = EMPTY
+
+
+def _worst_reply(board, replies, player, opponent, best_score):
+    if not replies:
+        return 0  # The move filled the board without winning.
+
+    # The opponent must answer a threat or lose on the next turn.
+    blocks = [move for move in replies if _wins_at(board, *move, player)]
+    if len(blocks) > 1:
+        return MAX_SCORE - 1  # A single reply cannot cover both squares.
+
+    worst_score = MAX_SCORE
+    for reply in blocks or replies:
+        worst_score = min(worst_score, _score_after_move(board, reply, opponent, player))
+        if worst_score <= best_score:
+            break  # This candidate cannot improve on the best move so far.
+    return worst_score
+
+
+def choose_move(board, player):
+    """Choose a move after considering the opponent's strongest reply."""
+    opponent = WHITE if player == BLACK else BLACK
+    legal_moves = [
+        (y, x)
+        for y, row in enumerate(board)
+        for x, stone in enumerate(row)
+        if stone == EMPTY
+    ]
+    blocks = []
+    for move in legal_moves:
+        if _wins_at(board, *move, player):
+            return move
+        if _wins_at(board, *move, opponent):
+            blocks.append(move)
+
+    if blocks:
+        # One threat forces a block. With multiple threats, the position is lost.
+        return max(blocks, key=lambda move: _score_after_move(board, move, player, player))
+
+    # Examining promising moves first makes more reply searches stop early.
+    ordered_moves = sorted(
+        reversed(legal_moves),
+        key=lambda move: _score_after_move(board, move, player, player),
+        reverse=True,
+    )
+    best_move = (-1, -1)
+    best_score = float("-inf")
+    for move in ordered_moves:
+        y, x = move
+        replies = [reply for reply in ordered_moves if reply != move]
+        board[y][x] = player
+        try:
+            candidate_score = _worst_reply(board, replies, player, opponent, best_score)
+        finally:
+            board[y][x] = EMPTY
+        if candidate_score > best_score:
+            best_score = candidate_score
+            best_move = move
+    return best_move
 
 
 def search_max(board):
     """Choose a legal Black move, or return (-1, -1) if the board is full."""
-    best_move = (-1, -1)
-    best_score = float("-inf")
-    for y, row in enumerate(board):
-        for x, stone in enumerate(row):
-            if stone != EMPTY:
-                continue
-            row[x] = BLACK
-            try:
-                candidate_score = score(board)
-            finally:
-                row[x] = EMPTY
-            if candidate_score == MAX_SCORE:
-                return y, x
-            if candidate_score >= best_score:
-                best_score = candidate_score
-                best_move = (y, x)
-    return best_move
+    return choose_move(board, BLACK)
 
 
 def is_win(board):

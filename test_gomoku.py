@@ -37,6 +37,37 @@ class GomokuTests(unittest.TestCase):
         board[0][4] = gomoku.BLACK
         self.assertEqual(gomoku.is_win(board), "Black won")
 
+    def test_both_sides_block_a_gapped_four(self):
+        for player, opponent in ((gomoku.BLACK, gomoku.WHITE), (gomoku.WHITE, gomoku.BLACK)):
+            with self.subTest(player=player):
+                board = gomoku.make_empty_board(8)
+                for x in (1, 2, 4, 5):
+                    board[3][x] = opponent
+                self.assertEqual(gomoku.choose_move(board, player), (3, 3))
+                self.assertEqual(board[3][3], gomoku.EMPTY)
+
+    def test_winning_move_takes_priority_over_blocking(self):
+        board = gomoku.make_empty_board(8)
+        gomoku.put_seq_on_board(board, 0, 0, 0, 1, 4, gomoku.BLACK)
+        gomoku.put_seq_on_board(board, 1, 0, 0, 1, 4, gomoku.WHITE)
+        self.assertEqual(gomoku.choose_move(board, gomoku.BLACK), (0, 4))
+        self.assertEqual(gomoku.choose_move(board, gomoku.WHITE), (1, 4))
+
+    def test_reply_search_prevents_an_open_four(self):
+        board = gomoku.make_empty_board(8)
+        board[0][0] = gomoku.BLACK
+        gomoku.put_seq_on_board(board, 4, 2, 0, 1, 3, gomoku.WHITE)
+        original = [row[:] for row in board]
+        self.assertIn(gomoku.choose_move(board, gomoku.BLACK), {(4, 1), (4, 5)})
+        self.assertEqual(board, original)
+
+    def test_search_creates_a_double_threat(self):
+        board = gomoku.make_empty_board(8)
+        gomoku.put_seq_on_board(board, 4, 2, 0, 1, 3, gomoku.BLACK)
+        y, x = gomoku.choose_move(board, gomoku.BLACK)
+        board[y][x] = gomoku.BLACK
+        self.assertEqual(gomoku.detect_rows(board, gomoku.BLACK, 4), (1, 0))
+
     def test_invalid_input_is_retried(self):
         board = gomoku.make_empty_board(8)
         board[4][4] = gomoku.BLACK
