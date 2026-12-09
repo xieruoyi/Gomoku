@@ -1,20 +1,29 @@
-# AI Engine for Gomoku
-This project designs an AI engine for the game Gomoku, where users are aimed to place a horizontal, vertical or diagonal sequence of 5 stones on a 8 x 8 board, when alternatively placing a stone on an empty space. The game follows all the rules presented in the page https://en.wikipedia.org/wiki/Gomoku.
+# Gomoku
 
-The file gomoku.py contains the following primary functions:
+Play Gomoku against a computer opponent in your terminal. You play White (`w`) on an 8 × 8 board. The computer plays Black (`b`) and moves first.
 
-print_board: prints out the game board.
+## Demo
 
-is_empty: checks if the current board is empty (i.e., no stone on the board).
+![Animated terminal game showing Black winning with five stones on a diagonal](docs/demo.gif)
 
-is_bounded: checks the status of the given sequence and report if it is OPEN, SEMIOPEN, or CLOSED.
+## Play
 
-search_max: advises on what the optimal move for Black (which is the computer) is.
+With Python 3 installed, run this from the project directory. The game uses only the Python standard library.
 
-detect_row: returns the number of OPEN and SEMI-OPEN sequences of the chosen color that are contained, given the direction, start and end of a sequence
+```sh
+python3 gomoku.py
+```
 
-detect_rows: different from the function detect_row, it searches the number of OPEN and SEMI-OPEN sequences of the chosen color that present in the entire board.
+Enter the **row** and **column** when prompted. Both start at `0` and end at `7`. Choose an empty square. Press `Ctrl+C` to quit.
 
-analysis: computes the number of OPEN and SEMI-OPEN sequences of both colors in the entire board.
+Five or more consecutive stones of your color win horizontally, vertically, or diagonally, even when both ends are blocked. A full board with no winner is a draw.
 
-is_win: returns the current status of the game if either of the player wins, a draw is reached, or they should continue playing.
+## How the computer plays
+
+Black opens in the center. On later turns, it tries each legal move and scores the resulting position. Immediate wins take priority. For other moves, the score rewards Black's open runs and penalizes White's threats, with extra weight on White's fours. The engine evaluates one move at a time.
+
+## Run the tests
+
+```sh
+python3 -m unittest -v
+```
